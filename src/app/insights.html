@@ -1,0 +1,49 @@
+<div class="report">
+  <div class="report-heading">
+    <p>{{t('Active listings before grouping · Tehran time','آگهی‌های فعال پیش از گروه‌بندی · به وقت تهران')}}</p>
+    <button class="btn" (click)="refresh()" [disabled]="busy"><i class="ph ph-arrows-clockwise"></i>{{t('Refresh','به‌روزرسانی')}}</button>
+  </div>
+  @if(failed){<div class="warning" role="alert">{{t('Could not load analytics. Try refreshing.','دریافت آمار ناموفق بود. دوباره تلاش کنید.')}}</div>}
+  @if(data;as d){
+    <div class="stats">
+      <button (click)="explore.emit({})"><i class="ph ph-briefcase"></i>{{t('Active jobs','فرصت‌های فعال')}}<strong>{{n(d.total)}}</strong></button>
+      <button (click)="explore.emit({remote:true})"><i class="ph ph-house-line"></i>{{t('Remote','دورکاری')}}<strong>{{n(d.remote)}}</strong></button>
+      <button (click)="explore.emit({view:'unseen'})"><i class="ph ph-envelope-simple"></i>{{t('Unread','خوانده‌نشده')}}<strong>{{n(d.total-d.read)}}</strong></button>
+      <button (click)="explore.emit({view:'tracking'})"><i class="ph ph-clipboard-text"></i>{{t('Applications','درخواست‌ها')}}<strong>{{n(d.tracking)}}</strong></button>
+    </div>
+    <section class="trend">
+      <div class="report-heading">
+        <h2>{{t('Published in the last 14 days','انتشار در ۱۴ روز گذشته')}}</h2>
+        <b>{{n(sum)}} {{t('listings','آگهی')}}</b>
+      </div>
+      <div class="columns" dir="ltr">
+        @for(day of d.days;track day.date){
+          <div class="day" [title]="date(day.date,true)+' · '+n(day.count)">
+            <div class="barbox"><div class="block" [style.height.%]="day.count/peak*100"><span>{{n(day.count)}}</span></div></div>
+            <small>{{date(day.date)}}</small>
+          </div>
+        }
+      </div>
+      <div class="report-heading">
+        <small>{{date(d.days[0].date,true)}} – {{date(d.days[13].date,true)}}</small>
+        <small>{{t('Only listings with a publication date','فقط آگهی‌های دارای تاریخ انتشار')}}</small>
+      </div>
+    </section>
+    <div class="breakdowns">
+      @for(metric of metrics;track metric){
+        <section>
+          <h2>{{t(titles[metric][0],titles[metric][1])}}</h2>
+          @for(row of d[metric].slice(0,8);track row.key){
+            <button class="metric" (click)="open(metric,row.key)">
+              <span>@if(metric==='sources'){<img class="board-icon" [src]="boardIcon(row.key)" alt="">}<bdi>{{label(metric,row.key)}}</bdi></span>
+              <div class="meter"><div [style.width.%]="100*row.count/d[metric][0].count"></div></div>
+              <b>{{n(row.count)}}</b><i class="ph ph-arrow-up-right"></i>
+            </button>
+          }@empty{<p>{{t('No data yet','هنوز اطلاعاتی وجود ندارد')}}</p>}
+        </section>
+      }
+    </div>
+    <p>{{n(d.companies)}} {{t('companies','شرکت')}} · {{n(d.paid)}} {{t('listings with pay estimates','آگهی با حقوق برآوردشده')}} · {{n(d.saved)}} {{t('saved','ذخیره‌شده')}}</p>
+    <p>{{t('Skills, seniority and industry are estimated from listing text. Select a row to browse matching jobs.','مهارت‌ها، سطح شغلی و صنعت از متن آگهی برآورد شده‌اند. برای مشاهده فرصت‌ها یک ردیف را انتخاب کنید.')}}</p>
+  }@else if(busy){<p role="status">{{t('Loading analytics…','دریافت آمار…')}}</p>}
+</div>

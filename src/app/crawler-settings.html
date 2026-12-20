@@ -1,0 +1,148 @@
+<div class="panel-top">
+  <div class="panel-icon"><i class="ph ph-broadcast"></i></div>
+  <div class="panel-heading">
+    <h2 id="crawler-title">{{t('Crawler settings','تنظیمات خزنده')}}</h2>
+    <p>{{t('Set how often each source checks for new jobs.','فاصله زمانی بررسی فرصت‌های شغلی هر منبع را تنظیم کنید.')}}</p>
+  </div>
+  <button class="icon" [title]="t('Close','بستن')" [attr.aria-label]="t('Close','بستن')" (click)="dismiss.emit()"><i class="ph ph-x"></i></button>
+</div>
+<div class="panel-tabs">
+  <button [attr.aria-pressed]="!history" (click)="showHistory(false)">
+    <i class="ph ph-stack"></i>{{t('Sources','منابع')}}<span>{{n(sources.length)}}</span>
+  </button>
+  <button [attr.aria-pressed]="history" (click)="showHistory(true)">
+    <i class="ph ph-clock-counter-clockwise"></i>{{t('Run history','تاریخچه اجرا')}}
+  </button>
+  @if(info && !offline){
+    <div class="live-summary">
+      <i [class.live]="running"></i>
+      {{running ? n(running)+t(' running',' در حال اجرا') : t('Idle','بدون اجرای فعال')}}
+      <span>·</span>{{n(enabled)+t(' enabled',' فعال')}}
+    </div>
+  }
+</div>
+@if(offline){
+  <div class="problem" role="alert"><i class="ph ph-wifi-slash"></i>{{t('Connection lost. Refresh to reconnect.','ارتباط قطع شده است. برای اتصال مجدد به‌روزرسانی کنید.')}}</div>
+}
+<div class="panel-scroll" #scroller>
+@if(!info){
+  <div class="placeholder">{{offline?t('No data available','داده‌ای در دسترس نیست'):t('Loading sources…','در حال دریافت منابع…')}}</div>
+}@else if(!history){
+  <div class="grid-line captions" aria-hidden="true">
+    <span>{{t('Job source','منبع کاریابی')}}</span>
+    <span>{{t('Auto','خودکار')}}</span>
+    <span>{{t('Interval','فاصله اجرا')}}</span>
+    <span>{{t('Next run','اجرای بعدی')}}</span>
+    <span>{{t('Latest run','آخرین اجرا')}}</span>
+    <span></span><span></span>
+  </div>
+  @for(s of sources; track s.name){
+    <div class="schedule" [class.showing]="expanded===s.name">
+      <div class="grid-line settings-line">
+        <div class="origin">
+          <img class="emblem board-icon" [src]="icon(s.name)" alt="">
+          <div>
+            <strong dir="ltr">{{name(s.name)}}</strong>
+            <div class="secondary" [title]="date(s.lastRun)">
+              @if(s.error){<span class="attention">{{t('Needs attention','نیاز به بررسی')}}</span>}
+              @else if(s.lastRun){ {{t('Started ','شروع ')}}{{relative(s.lastRun)}} }
+              @else{ {{t('No runs yet','بدون اجرا')}} }
+            </div>
+          </div>
+        </div>
+        <button class="switch-wrap" role="switch" [attr.aria-checked]="s.enabled" [disabled]="saving[s.name]||offline"
+          [attr.aria-label]="t('Auto-run ','اجرای خودکار ')+name(s.name)" (click)="save(s,!s.enabled,s.minutes)"
+          [title]="s.enabled?t('Pause automatic runs','توقف اجرای خودکار'):t('Enable automatic runs','فعال‌سازی اجرای خودکار')">
+          <span class="mobile-label">{{t('Auto','خودکار')}}</span><span class="slider"></span>
+        </button>
+        <div class="interval">
+          <span class="mobile-label">{{t('Interval','فاصله اجرا')}}</span>
+          <div class="select-wrap">
+            <select #period [attr.aria-label]="t('Interval for ','فاصله اجرای ')+name(s.name)"
+              [disabled]="saving[s.name]||offline" [ngModel]="s.minutes.toString()" (change)="chooseInterval(s,period)">
+              @for(m of presets;track m){<option [value]="m">{{interval(m)}}</option>}
+              @if(!presets.includes(s.minutes)){<option [value]="s.minutes">{{interval(s.minutes)}}</option>}
+              <option value="custom">{{t('Custom…','دلخواه…')}}</option>
+            </select><i class="ph ph-caret-down"></i>
+          </div>
+        </div>
+        <div class="timing" [title]="s.enabled?date(s.nextRun):''">
+          <span class="mobile-label">{{t('Next run','اجرای بعدی')}}</span>
+          <b [class.secondary]="!s.enabled">{{next(s)}}</b>
+          @if(remaining(s)){<div class="secondary">{{remaining(s)}}</div>}
+        </div>
+        <div class="totals">
+          <span class="mobile-label">{{t('Latest run','آخرین اجرا')}}</span>
+          @if(s.latest){
+            <b [class.plus]="s.latest.added"><bdi>+{{n(s.latest.added)}}</bdi> {{t('added','افزوده')}}</b>
+            <div class="secondary">{{n(s.latest.checked)}} {{t('checked','بررسی شده')}}</div>
+          }@else{—}
+        </div>
+        <button class="run" [class.running]="s.running" [disabled]="s.running||saving[s.name]||offline" (click)="run(s)"
+          [attr.aria-label]="(s.running?t('Running ','در حال اجرا '):t('Run now ','اجرای فوری '))+name(s.name)">
+          <i class="ph" [class.ph-play]="!s.running" [class.ph-arrows-clockwise]="s.running"></i>
+          {{s.running?t('Running','در حال اجرا'):t('Run now','اجرای فوری')}}
+        </button>
+        <button class="icon expand" [attr.aria-expanded]="expanded===s.name"
+          [attr.aria-controls]="'details-'+s.name" [attr.aria-label]="t('Details for ','جزئیات ')+name(s.name)"
+          (click)="expanded=expanded===s.name?'':s.name"><i class="ph ph-caret-down"></i></button>
+      </div>
+      @if(custom===s.name){
+        <form class="custom" ngNoForm (submit)="$event.preventDefault();valid&&save(s,s.enabled,minutes!)">
+          <label for="custom-minutes">{{t('Run every','اجرا هر')}}</label>
+          <input id="custom-minutes" type="number" required min="1" max="10080" step="1" [(ngModel)]="minutes" [attr.aria-invalid]="!valid">
+          <span>{{t('minutes','دقیقه')}}</span>
+          <button class="btn primary" [disabled]="!valid||saving[s.name]||offline">{{t('Apply','اعمال')}}</button>
+          <button class="btn" type="button" (click)="custom=''">{{t('Cancel','لغو')}}</button>
+          @if(!valid){<span role="alert" class="attention">{{t('Enter a whole number from 1 to 10,080.','یک عدد صحیح از ۱ تا ۱۰٬۰۸۰ وارد کنید.')}}</span>}
+        </form>
+      }
+      @if(errors[s.name]||s.error){
+        <div class="problem" role="alert"><i class="ph ph-warning-circle"></i><bdi>{{errors[s.name]||s.error}}</bdi></div>
+      }
+      <div class="details" [id]="'details-'+s.name" [hidden]="expanded!==s.name">
+        <div>{{t('Last start','آخرین شروع')}}<b>{{date(s.lastRun)}}</b></div>
+        <div>{{t('Next start','شروع بعدی')}}<b>{{s.enabled?date(s.nextRun):'—'}}</b></div>
+        <div>{{t('Pending','در انتظار')}}<b>{{n(s.pending)}}</b></div>
+        <button (click)="showHistory(true,s.name)"><i class="ph ph-clock-counter-clockwise"></i>{{t('History','تاریخچه')}}</button>
+        <button (click)="browse.emit(s.name)">{{t('View jobs','نمایش مشاغل')}}<i class="ph ph-arrow-up-right"></i></button>
+        @if(s.latest?.error && !s.error){<span class="attention" dir="auto">{{s.latest.error}}</span>}
+      </div>
+    </div>
+  }
+}@else{
+  <div class="history-tools">
+    <span>{{t('Latest runs','اجراهای اخیر')}} <b>{{n(runs.length)}}</b></span>
+    <div class="select-wrap">
+      <select [(ngModel)]="filter" [attr.aria-label]="t('Filter history by source','فیلتر تاریخچه بر اساس منبع')">
+        <option value="">{{t('All sources','همه منابع')}}</option>
+        @for(s of sources;track s.name){<option [value]="s.name">{{name(s.name)}}</option>}
+      </select>
+      <i class="ph ph-caret-down"></i>
+    </div>
+  </div>
+  @for(r of runs;track r.started+r.source){
+    <div class="record">
+      <div class="origin">
+        <img class="emblem board-icon" [src]="icon(r.source)" alt="">
+        <div><strong dir="ltr">{{name(r.source)}}</strong><div class="secondary">{{date(r.started)}}</div></div>
+      </div>
+      <span class="state" [class.unfinished]="!r.ended" [class.caution]="r.error&&r.ended">{{runState(r)}}</span>
+      <div><span class="secondary">{{t('Duration','مدت')}}</span><b>{{duration(r)}}</b></div>
+      <div><span class="secondary">{{t('Checked','بررسی شده')}}</span><b>{{n(r.checked)}}</b></div>
+      <div><span class="secondary">{{t('Added','افزوده')}}</span><b class="plus" dir="ltr">+{{n(r.added)}}</b></div>
+      @if(r.error){<div class="problem" dir="auto"><i class="ph ph-info"></i>{{r.error}}</div>}
+    </div>
+  }@empty{
+    <div class="placeholder">{{t('No recent runs for this source.','اجرای اخیری برای این منبع ثبت نشده است.')}}</div>
+  }
+}
+</div>
+<div class="panel-bottom">
+  <span><i class="ph ph-database"></i><bdi>{{info?.storage||'—'}}</bdi></span>
+  <span class="polling">{{t('Refreshes every 8 seconds','به‌روزرسانی هر ۸ ثانیه')}}</span>
+  <button class="icon" (click)="reload.emit()" [disabled]="refreshing" [title]="t('Refresh now','به‌روزرسانی')" [attr.aria-label]="t('Refresh now','به‌روزرسانی')">
+    <i class="ph ph-arrows-clockwise" [class.animate-spin]="refreshing"></i>
+  </button>
+  <button class="btn primary" (click)="dismiss.emit()">{{t('Done','انجام شد')}}</button>
+</div>

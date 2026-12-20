@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/vazirmatn';
+@import '../node_modules/@phosphor-icons/web/src/regular/style.css';
+@import '../node_modules/@phosphor-icons/web/src/fill/style.css';
+@import './ui.css';
+@import './polish.css';
+@import './job-detail.css';
+@import './features.css';
+

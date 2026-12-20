@@ -1,0 +1,36 @@
+<svg viewBox="0 0 960 180" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="b" x2="1" y2=".5"><stop stop-color="#c8c4ff"/><stop offset=".44" stop-color="#b0b1fe"/><stop offset="1" stop-color="#6057d7"/></linearGradient>
+<linearGradient id="a" x1="0" y1="1" x2=".88" y2="0"><stop stop-color="#8067ef"/><stop offset=".52" stop-color="#6f65e4"/><stop offset="1" stop-color="#c5b8ff"/></linearGradient>
+<linearGradient id="c"><stop stop-color="#968af3"/><stop offset="1" stop-color="#aee8ff"/></linearGradient>
+</defs>
+<path fill="url(#b)" d="M0 0h960v180H0z"/>
+<path fill="url(#c)" d="M0 145C240 102 200 184 479 78S738 20 960 113v75H0z"/>
+<path fill="url(#a)" d="M115 201C338 185 393 135 568 60S835 -57 981 3V201Z"/>
+<path fill="#5443c1" opacity=".44" d="M436 200C638 87 738 90 990 -26v222Z"/>
+<path fill="url(#c)" opacity=".77" d="M697 195Q831 79 991 66V198Z"/>
+<g fill="none" stroke="#fff" stroke-width="1" opacity=".35">
+<path d="M-30 60C204 -105 312 355 635 -8S929 175 1010 -60"/>
+<path d="M-30 68C204 -97 312 357 635 0S929 179 1010 -50"/>
+<path d="M-30 76C204 -89 312 359 635 8S929 183 1010 -40"/>
+<path d="M-30 84C204 -81 312 361 635 16S929 187 1010 -30"/>
+<path d="M-30 92C204 -73 312 363 635 24S929 191 1010 -20"/>
+<path d="M-30 100C204 -65 312 365 635 32S929 195 1010 -10"/>
+<path d="M-30 108C204 -57 312 367 635 40S929 199 1010 0"/>
+<path d="M-30 116C204 -49 312 369 635 48S929 203 1010 10"/>
+<path d="M-30 124C204 -41 312 371 635 56S929 207 1010 20"/>
+<path d="M-30 132C204 -33 312 373 635 64S929 211 1010 30"/>
+<path d="M-30 140C204 -25 312 375 635 72S929 215 1010 40"/>
+<path d="M-30 148C204 -17 312 377 635 80S929 219 1010 50"/>
+<path d="M-30 156C204 -9 312 379 635 88S929 223 1010 60"/>
+<path d="M-30 164C204 -1 312 381 635 96S929 227 1010 70"/>
+<path d="M-30 172C204 7 312 383 635 104S929 231 1010 80"/>
+<path d="M-30 180C204 15 312 385 635 112S929 235 1010 90"/>
+<path d="M-30 188C204 23 312 387 635 120S929 239 1010 100"/>
+<path d="M-30 196C204 31 312 389 635 128S929 243 1010 110"/>
+<path d="M-30 204C204 39 312 391 635 136S929 247 1010 120"/>
+<path d="M-30 212C204 47 312 393 635 144S929 251 1010 130"/>
+<path d="M-30 220C204 55 312 395 635 152S929 255 1010 140"/>
+<path d="M-30 228C204 63 312 397 635 160S929 259 1010 150"/>
+<path d="M-30 236C204 71 312 399 635 168S929 263 1010 160"/>
+</g></svg>

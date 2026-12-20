@@ -1,0 +1,32 @@
+# Dependencies and Angular build output
+node_modules/
+.angular/
+dist/
+out-tsc/
+tmp/
+coverage/
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local.json
+*.pem
+*.key
+*.pfx
+
+# Logs and test reports
+*.log
+playwright-report/
+test-results/
+
+# IDE and operating system files
+.idea/
+.vs/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.DS_Store
+Thumbs.db

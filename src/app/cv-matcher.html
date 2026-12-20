@@ -1,0 +1,78 @@
+<div class="cv-head">
+  <span class="mark"><i class="ph ph-read-cv-logo"></i></span>
+  <div><h2 id="cv-heading">{{t('Match my CV','تطبیق رزومه')}}</h2>
+    <p>{{screen==='start'?t('Find job searches based on your experience.','بر اساس تجربه‌های خود شغل پیدا کنید.'):screen==='review'?t('Review your roles and skills.','عنوان‌های شغلی و مهارت‌های خود را بررسی کنید.'):t('Suggested searches across all sources.','جستجوهای پیشنهادی در همه منابع.')}}</p>
+  </div>
+  <button class="icon" (click)="dismiss.emit()" [attr.aria-label]="t('Close','بستن')"><i class="ph ph-x"></i></button>
+</div>
+<div class="steps">
+  @for(step of [t('Your CV','رزومه'),t('Review','بررسی'),t('Searches','جستجوها')];track step){
+    <span [class.now]="$index===['start','review','searches'].indexOf(screen)">{{number($index+1)}}. {{step}}</span>
+  }
+</div>
+<div class="cv-body">
+  @if(screen==='start'){
+    @if(!paste){
+      <input type="file" hidden #upload accept=".pdf,.docx,.txt" (change)="read(upload.files?.[0]);upload.value=''">
+      <button class="drop" [class.dragging]="dragging" [disabled]="pending" (click)="upload.click()"
+        (dragover)="$event.preventDefault();dragging=true" (dragleave)="dragging=false" (drop)="drop($event)">
+        <i class="ph ph-cloud-arrow-up"></i>
+        <strong>{{pending?t('Reading your CV…','در حال خواندن…'):t('Drop your CV here or choose a file','رزومه را اینجا رها کنید یا فایل را انتخاب کنید')}}</strong>
+        <span dir="ltr">PDF · DOCX · TXT &nbsp; / &nbsp; 8 MB</span>
+      </button>
+    }@else{
+      <textarea dir="auto" rows="7" maxlength="100000" [(ngModel)]="text" [placeholder]="t('Paste your CV or a short skills summary','متن رزومه یا خلاصه مهارت‌های خود را وارد کنید')"></textarea>
+    }
+    <div class="paste-row">
+      <button class="link" [disabled]="pending" (click)="paste=!paste;error='';text=''">{{paste?t('Choose a file','انتخاب فایل'):t('Paste CV text instead','وارد کردن متن رزومه')}}</button>
+      @if(paste){<button class="btn primary" [disabled]="!text.trim()" (click)="review(text)">{{t('Review skills','بررسی مهارت‌ها')}}</button>}
+    </div>
+    <p class="private"><i class="ph ph-shield-check"></i>
+      {{t('Your file stays in this browser. Only the terms you approve are used to search your local jobs.','فایل شما در مرورگر می‌ماند. فقط عبارت‌های تأیید شده برای جستجوی مشاغل محلی استفاده می‌شوند.')}}</p>
+  }@else if(screen==='review'){
+    <p>{{profile.roles.length+profile.skills.length?t('Review the terms for your searches and match scores. Scores stay in this tab until you reload or start over.','عبارت‌های جستجو و امتیاز تطبیق را انتخاب کنید. امتیازها با بارگذاری مجدد یا شروع مجدد پاک می‌شوند.'):t('No familiar terms found. Add a role or skill to start.','عبارتی پیدا نشد. یک مهارت یا عنوان شغلی اضافه کنید.')}}</p>
+    @for(group of [profile.roles,profile.skills];track $index){
+      @if(group.length){
+        <h3>{{$index===0?t('Roles','عنوان‌های شغلی'):t('Skills','مهارت‌ها')}}</h3>
+        <div class="picks">
+        @for(term of group;track term){
+          <button [attr.aria-pressed]="!profile.excluded.includes(term)" [disabled]="pending" (click)="toggle(term)">
+            <i class="ph" [class]="profile.excluded.includes(term)?'ph-plus':'ph-check'"></i><bdi>{{term}}</bdi>
+          </button>
+        }
+        </div>
+      }
+    }
+    <form class="manual" ngNoForm (submit)="$event.preventDefault();addTerm()">
+      <select [(ngModel)]="kind" aria-label="Term type" [disabled]="pending"><option value="skills">{{t('Skill','مهارت')}}</option><option value="roles">{{t('Role','عنوان شغلی')}}</option></select>
+      <input maxlength="60" [(ngModel)]="add" dir="auto" [disabled]="pending" [placeholder]="t('Add a search term','افزودن عبارت')">
+      <button class="btn" [disabled]="pending||!add.trim()"><i class="ph ph-plus"></i>{{t('Add','افزودن')}}</button>
+    </form>
+  }@else{
+    <div class="recommendations">
+    @for(item of results;track $index){
+      <div class="suggestion">
+        <button class="open-result" (click)="browse.emit(item)">
+          <div><strong dir="auto">{{item.label}}</strong><span class="number">{{number(item.total)}} {{t(item.total===1?'job':'jobs','فرصت')}}</span></div>
+          @if(item.sample){<p dir="auto">{{item.sample}}</p>}
+          @else{<p>{{t('No openings yet. Save this search for alerts.','هنوز نتیجه‌ای نیست. برای اعلان جستجو را ذخیره کنید.')}}</p>}
+        </button>
+        <button class="icon" [title]="t('Save search','ذخیره جستجو')" [attr.aria-label]="t('Save ','ذخیره ')+item.label" (click)="save.emit(item)"><i class="ph ph-bookmark-simple"></i></button>
+        <button class="icon" [attr.aria-label]="t('Show jobs','مشاهده مشاغل')" (click)="browse.emit(item)"><i class="ph ph-arrow-up-right"></i></button>
+      </div>
+    }
+    </div>
+  }
+  @if(error){<p role="alert" class="error">{{error}}</p>}
+</div>
+@if(screen!=='start'){
+  <div class="cv-foot">
+    <button class="link" [disabled]="pending" (click)="clear()"><i class="ph ph-trash"></i>{{t('Start over','شروع مجدد')}}</button>
+    @if(screen==='review'){
+      <button class="btn primary" [disabled]="!selected||pending" (click)="find()"><i class="ph" [class]="pending?'ph-spinner animate-spin':'ph-magnifying-glass'"></i>
+        {{pending?t('Checking jobs…','در حال جستجو…'):t('Suggest searches','جستجوی شغل')}}</button>
+    }@else{
+      <button class="btn" (click)="screen='review';error=''">{{t('Edit terms','ویرایش عبارت‌ها')}}</button>
+    }
+  </div>
+}

@@ -1,0 +1,391 @@
+<div class="shell" [class.collapsed]="collapse" [class.mobile]="mobile" [class.opened]="detailOpen">
+@if(mobile){<button class="shade" (click)="mobile=false" aria-label="Close"></button>}
+<aside>
+  <div class="brand" dir="ltr"><img src="mark.svg" width="36" alt=""><strong>JobSweepr</strong></div>
+  <div class="side-scroll">
+  <nav>
+    <small>{{t('Workspace','فضای کار')}}</small>
+    @for(item of nav; track item.key){
+      <button [title]="t(item.en,item.fa)" [class.on]="!analytics&&!directory&&!selectedSearch&&item.key===key&&!filter.source" (click)="go(item.key)">
+        <i class="ph ph-{{item.icon}}"></i><span>{{t(item.en,item.fa)}}</span>
+        @if(info && item.key!='hidden'){<b>{{n(navCount(item.key))}}</b>}
+      </button>
+      @if(item.key==='new'){
+        <button [class.on]="directory" (click)="showDirectory()" [title]="t('Companies','شرکت‌ها')"><i class="ph ph-buildings"></i><span>{{t('Companies','شرکت‌ها')}}</span></button>
+      }
+    }
+    <button [class.on]="analytics" (click)="showAnalytics()" [title]="t('Analytics','آمار')"><i class="ph ph-chart-bar"></i><span>{{t('Analytics','آمار')}}</span></button>
+    <div class="separator"></div>
+    <div class="flex items-center justify-between">
+      <small>{{t('Saved searches','جستجوهای ذخیره‌شده')}}</small>
+      <button class="icon plus" (click)="saveDialog()" [title]="t('Save current search','ذخیره جستجو')"><i class="ph ph-plus"></i></button>
+    </div>
+    @for(s of info?.searches;track s.id){
+      <div class="flex items-center saved">
+        <button [class.on]="!analytics&&!directory&&s.id===selectedSearch" [title]="s.name" (click)="use(s)"><i class="ph ph-magnifying-glass"></i><span dir="auto">{{s.name}}</span></button>
+        <button class="icon more" [title]="t('Edit','ویرایش')" (click)="saveDialog(s)"><i class="ph ph-dots-three"></i></button>
+      </div>
+    }@empty{
+      <button class="save-nav" (click)="saveDialog()"><i class="ph ph-plus-circle"></i><span>{{t('Save a search','ذخیره جستجو')}}</span></button>
+    }
+  </nav>
+    <div class="source-box">
+      <button class="flex items-center justify-between" (click)="open('sites')"><small>{{t('Live sources','منابع کاریابی')}}</small><i class="ph ph-sliders-horizontal"></i></button>
+      @for(s of info?.sites;track s.name){
+        <button class="source-link flex items-center gap-2" [class.current]="!analytics&&!directory&&filter.source===s.name" (click)="chooseSite(s.name)" [title]="site(s.name)">
+          <img class="board-icon" [src]="boardIcon(s.name)" alt="">
+          <span>{{site(s.name)}}</span>
+          <em><i class="dot" [class.amber]="s.error" [class.gray]="!s.enabled&&!s.running"></i>
+            {{s.running?t('Syncing','دریافت'):!s.enabled?t('Paused','متوقف'):s.error?t('Check','بررسی'):t('Ready','آماده')}}</em>
+        </button>
+      }
+    </div>
+  </div>
+  <div class="foot">
+    <button class="navbtn" (click)="open('sites')" [title]="t('Crawler settings','تنظیمات خزنده')"><i class="ph ph-gear-six"></i><span>{{t('Crawler settings','تنظیمات خزنده')}}</span></button>
+    <button class="navbtn sidebar-toggle" (click)="collapse=!collapse;preferences()" [title]="t('Toggle sidebar','نوار کناری')"><i class="ph ph-sidebar-simple"></i><span>{{t('Collapse sidebar','جمع کردن منو')}}</span></button>
+  </div>
+</aside>
+<main>
+  <header class="flex items-center gap-3">
+    <button class="icon menu" (click)="mobile=true" aria-label="Menu"><i class="ph ph-list"></i></button>
+    <h1 dir="auto">{{!analytics&&!directory&&filter.source&&!filter.exactCompany&&!selectedSearch?site(filter.source):label}}</h1>
+    @if(!analytics&&!directory&&filter.exactCompany){<button class="linkbtn" (click)="showDirectory()"><i class="ph ph-buildings"></i>{{t('All companies','همه شرکت‌ها')}}</button>}
+    <div class="grow"></div>
+    <button class="lang" (click)="fa=!fa;preferences()"><i class="ph ph-globe"></i>{{t('فارسی','English')}}</button>
+    <button class="icon" (click)="dark=!dark;preferences()" [title]="t('Change theme','تغییر پوسته')"><i class="ph" [class]="dark?'ph-sun':'ph-moon'"></i></button>
+    <button class="icon bell" [title]="t('Notifications','اعلان‌ها')" (click)="open('alerts')"><i class="ph ph-bell"></i>@if(hasAlerts){<span></span>}</button>
+  </header>
+  @if(offline || error){<button class="warning" (click)="update();load()">{{error||t('Connection lost. Click to retry.','ارتباط قطع شد. تلاش دوباره')}}</button>}
+  @if(analytics){
+    <app-insights [fa]="fa" (explore)="explore($event)"></app-insights>
+  }@else if(directory){
+    <div class="bar flex items-center gap-3">
+      <div class="field search flex items-center gap-3"><i class="ph ph-magnifying-glass"></i><input id="query" dir="auto" [(ngModel)]="companyQuery" (ngModelChange)="companyInput()" [placeholder]="t('Find a company','جستجوی شرکت')">@if(companyQuery){<button aria-label="Clear" (click)="companyQuery='';fetchCompanies()"><i class="ph ph-x"></i></button>}</div>
+      <button class="btn only-followed" [attr.aria-pressed]="watchedOnly" (click)="watchedOnly=!watchedOnly;fetchCompanies()" [title]="t('Following','دنبال‌شده‌ها')"><i [class]="watchedOnly?'ph-fill ph-star':'ph ph-star'"></i><span>{{t('Following','دنبال‌شده‌ها')}}</span></button>
+      <button class="btn" (click)="fetchCompanies(false)" [title]="t('Refresh','به‌روزرسانی')"><i class="ph ph-arrows-clockwise"></i></button>
+    </div>
+    <section class="directory">
+      <div class="listhead flex justify-between items-center">
+        <strong>{{n(employerTotal)}} {{t('companies hiring','شرکت در حال استخدام')}}</strong>
+        <label class="sort"><i class="ph ph-sort-ascending"></i><select [(ngModel)]="companySort" (change)="fetchCompanies()" aria-label="Sort employers">
+          <option value="">{{t('Most openings','بیشترین فرصت')}}</option>
+          <option value="new">{{t('Most new jobs','بیشترین فرصت جدید')}}</option>
+          <option value="name">{{t('Company name','نام شرکت')}}</option>
+        </select></label>
+      </div>
+      <div class="directory-grid">
+        @for(c of employers;track c.id){
+          <div class="employer-wrap">
+          <button class="employer" (click)="companyJobs(c.name)">
+            <div class="flex items-center gap-3">
+              <div class="monogram {{color(c.name)}}" dir="auto">{{companyInitials(c.name)}}
+                @if(c.logo){<img [src]="logoUrl(c.id,c.logo)" referrerpolicy="no-referrer" loading="lazy" (error)="broken($event,c.alternateLogo||c.logo)" (load)="showLogo($event)" alt="">}
+              </div>
+              <div class="min-w-0 flex-1"><h3 dir="auto" [title]="c.name">{{companyLabel(c.name)}}</h3>
+                <span class="muted employer-sources" dir="ltr" [title]="companyBoards(c)">@for(key of boardNames;track key){@if(c[key]){<img class="board-icon" [src]="boardIcon(key)" [alt]="site(key)">}}{{companyBoards(c)}}</span>
+              </div>
+              <span class="follow-gap"></span>
+            </div>
+            <div class="flex items-center justify-between openings"><strong>{{n(c.total)}} {{t(c.total===1?'open job':'open jobs','فرصت شغلی')}}</strong>
+            @if(c.fresh){<span class="new">{{n(c.fresh)}} {{t('new','جدید')}}</span>}</div>
+          </button>
+          <button class="icon follow" [attr.aria-pressed]="c.watched" [title]="watchLabel(c.watched)" [attr.aria-label]="watchLabel(c.watched)" (click)="watch(c.id,!c.watched)"><i [class]="c.watched?'ph-fill ph-star':'ph ph-star'"></i></button>
+          </div>
+        }@empty{
+          <div class="empty"><i class="ph ph-buildings"></i><p>{{companiesBusy?t('Loading…','در حال دریافت…'):directoryError?t('Could not load companies. Refresh to retry.','دریافت شرکت‌ها ناموفق بود'):t('No matching companies','شرکتی یافت نشد')}}</p></div>
+        }
+      </div>
+      @if(employerTotal>24){
+        <footer class="flex justify-center gap-6 items-center">
+          <button class="icon" aria-label="Previous" [disabled]="companyPage===1" (click)="companyPage=companyPage-1;fetchCompanies(false)"><i class="ph ph-caret-left"></i></button>
+          <span>{{n(companyPage)}} {{t('of','از')}} {{n(Math.ceil(employerTotal/24))}}</span>
+          <button class="icon" aria-label="Next" [disabled]="companyPage*24>=employerTotal" (click)="companyPage=companyPage+1;fetchCompanies(false)"><i class="ph ph-caret-right"></i></button>
+        </footer>
+      }
+    </section>
+  }@else{
+  <div class="bar flex items-center gap-3">
+    <div class="field search flex items-center gap-3">
+      <i class="ph ph-magnifying-glass"></i>
+      <input id="query" dir="auto" [(ngModel)]="filter.q" (ngModelChange)="input()" [placeholder]="t('Search jobs, skills, or companies','جستجوی شغل، مهارت یا شرکت')">
+      @if(filter.q){<button (click)="filter.q='';load()" aria-label="Clear"><i class="ph ph-x"></i></button>}@else{<kbd>/</kbd>}
+    </div>
+    <button class="btn cv-action" (click)="open('cv')" [title]="t('Match my CV','تطبیق رزومه')" [attr.aria-label]="t('Match my CV','تطبیق رزومه')"><i class="ph ph-read-cv-logo"></i><span>{{t('Match my CV','تطبیق رزومه')}}</span><bdi>CV</bdi></button>
+    <button class="btn" (click)="open('filters')"><i class="ph ph-faders-horizontal"></i>{{t('Filters','فیلترها')}}@if(filterCount){<b>{{n(filterCount)}}</b>}</button>
+    <button class="btn primary" (click)="saveDialog()" [title]="t('Save search','ذخیره جستجو')"><i class="ph ph-bookmark-simple"></i><span>{{t('Save search','ذخیره جستجو')}}</span></button>
+  </div>
+  <div class="workspace">
+    <div class="column">
+      <div class="listhead flex items-center justify-between">
+        <strong aria-live="polite">{{n(total)}} {{t(total===1?'job':'jobs','فرصت شغلی')}}</strong>
+        @if(!filter.source){
+          <button class="group-toggle" [attr.aria-pressed]="grouped" [title]="t('Group matching jobs across boards','گروه‌بندی آگهی‌های مشابه در سایت‌ها')" (click)="toggleGrouping()"><i class="ph ph-stack"></i>{{grouped?t('Grouped','گروهی'):t('Group','گروه‌بندی')}}</button>
+        }
+        <label class="sort"><i class="ph ph-arrows-down-up"></i>
+          <select [(ngModel)]="filter.sort" (change)="load()" aria-label="Sort">
+            <option value="">{{t('Newest first','جدیدترین')}}</option>
+            <option value="discovered">{{t('Recently found','تازه دریافت‌شده')}}</option>
+            <option value="company">{{t('Company','نام شرکت')}}</option>
+          </select>
+        </label>
+      </div>
+      <section class="results">
+      @for(j of rows;track j.id;let i=$index){
+        <article [id]="'row'+i" [class.chosen]="isSelected(j)" [class.seen]="j.readAt">
+          <button class="row" (click)="select(j)">
+            <div class="flex items-center gap-3">
+              <div class="monogram {{color(j.company)}}" dir="auto">{{companyInitials(j.company)}}
+                @if(j.logo){<img [src]="logoUrl(j.companyId,j.logo)" alt="" referrerpolicy="no-referrer" loading="lazy" (error)="broken($event,j.alternateLogo||j.logo)" (load)="showLogo($event)">}
+              </div>
+              <div class="min-w-0 flex-1"><h3 dir="auto" [title]="j.title">{{j.title}}</h3>
+                <div class="muted truncate" dir="auto">{{companyLabel(j.company)||site(j.source)}}</div>
+              </div>
+            </div>
+            <div class="meta flex items-center gap-2">
+              @if(grade(j);as g){<b class="score-chip" [class.high]="g.percent>=70">{{n(g.percent)}}% {{t('match','تطابق')}}</b>}
+              @if(j.location){<span><i class="ph ph-map-pin"></i> <bdi>{{j.location}}</bdi></span>}
+              @if(j.type&&!scoring){<span><i class="ph ph-briefcase"></i> {{type(j.type)}}</span>}
+            </div>
+            <div class="flex gap-2 items-center bottom">
+              <span class="source {{j.source}}" [class.ij]="j.source==='jobinja'"><img class="board-icon" [src]="boardIcon(j.source)" alt="">{{site(j.source)}}</span>
+              @if(j.copies.length){<span class="copies-tag" [title]="t('Matching listings','آگهی‌های مشابه')">+{{n(j.copies.length-1)}}</span>}
+              @if(!j.readAt){<span class="unread-dot" role="img" [attr.aria-label]="t('Unread','خوانده‌نشده')" [title]="t('Unread','خوانده‌نشده')"></span>}
+              @if(isOld(j)){<span class="tag">{{t('Expired','منقضی')}}</span>}
+              @else if(fresh(j)){<span class="new">{{t('New','جدید')}}</span>}
+              @if(j.status){<span class="tag">{{status(j.status)}}</span>}
+              <time class="ms-auto">{{published(j)}}</time>
+            </div>
+          </button>
+          <button class="icon bookmark" (click)="edit(j,{bookmark:!j.bookmark})" [title]="t('Save job','ذخیره فرصت')"><i [class]="j.bookmark?'ph-fill ph-bookmark-simple accent':'ph ph-bookmark-simple'"></i></button>
+        </article>
+      }@empty{
+        <div class="empty">
+          <i class="ph ph-magnifying-glass"></i>
+          <h3>{{loading?t('Loading jobs…','در حال دریافت…'):active&&!info?.total?t('Collecting listings…','در حال جمع‌آوری…'):t('No matching jobs','فرصتی یافت نشد')}}</h3>
+          @if(filter.view==='watching'){<button class="btn" (click)="showDirectory()">{{t('Find companies to follow','انتخاب شرکت برای دنبال کردن')}}</button>}
+          @else if(info?.total){<button class="btn" (click)="go('')">{{t('Clear filters','پاک کردن فیلترها')}}</button>}
+          @else{<button class="btn" (click)="open('sites')">{{t('View crawlers','مشاهده خزنده‌ها')}}</button>}
+        </div>
+      }
+      </section>
+      @if(total>25){
+        <footer class="flex justify-between items-center">
+          <button class="icon" (click)="pageBy(-1)" [disabled]="page<=1" aria-label="Previous"><i class="ph ph-caret-left"></i></button>
+          <span>{{n(page)}} {{t('of','از')}} {{n(Math.ceil(total/25))}}</span>
+          <button class="icon" (click)="pageBy(1)" [disabled]="page*25>=total" aria-label="Next"><i class="ph ph-caret-right"></i></button>
+        </footer>
+      }
+    </div>
+    @if(job;as j){
+      <section class="detail">
+        <div class="job-hero">
+          <div class="hero-toolbar">
+            <button class="back" (click)="detailOpen=false" [attr.aria-label]="t('Back to jobs','بازگشت')"><i class="ph ph-arrow-left"></i></button>
+            <span class="hero-source"><img class="board-icon" [src]="boardIcon(j.source)" alt="">{{site(j.source)}}</span>
+            @if(j.published){<span class="hero-time" [title]="published(j,true)"><i class="ph ph-clock"></i>{{published(j)}}</span>}
+            @if(fresh(j)&&!isOld(j)){<span class="hero-fresh">{{t('New','جدید')}}</span>}
+            <div class="hero-tools">
+              <button class="icon read-toggle" [title]="j.readAt?t('Mark unread','علامت‌گذاری به‌عنوان خوانده‌نشده'):t('Mark as read','علامت‌گذاری به‌عنوان خوانده‌شده')" [attr.aria-label]="j.readAt?t('Mark unread','خوانده‌نشده'):t('Mark as read','خوانده‌شده')" (click)="mark(j,!j.readAt)"><i [class]="j.readAt?'ph ph-envelope-open':'ph-fill ph-envelope-simple accent'"></i></button>
+              <button class="icon" [title]="t('Copy job link','کپی پیوند آگهی')" [attr.aria-label]="t('Copy job link','کپی پیوند آگهی')" (click)="copyLink(j)"><i class="ph ph-link"></i></button>
+              <button class="icon" [title]="j.hidden?t('Unhide','نمایش'):t('Hide job','مخفی کردن')" [attr.aria-label]="j.hidden?t('Unhide','نمایش'):t('Hide job','مخفی کردن')" (click)="edit(j,{hidden:!j.hidden})"><i [class]="j.hidden?'ph ph-eye':'ph ph-eye-slash'"></i></button>
+              <button class="icon" [class.is-saved]="j.bookmark" [attr.aria-pressed]="j.bookmark" [attr.aria-label]="t('Bookmark','ذخیره')" [title]="t('Bookmark','ذخیره')" (click)="edit(j,{bookmark:!j.bookmark})"><i [class]="j.bookmark?'ph-fill ph-bookmark-simple':'ph ph-bookmark-simple'"></i></button>
+            </div>
+          </div>
+          <div class="hero-identity">
+            <div class="monogram hero-logo {{color(j.company)}}" dir="auto">{{companyInitials(j.company)}}
+              @if(j.logo){<img [src]="logoUrl(j.companyId,j.logo)" alt="" referrerpolicy="no-referrer" (error)="broken($event,j.alternateLogo||j.logo)" (load)="showLogo($event)">}
+            </div>
+            <div class="hero-title">
+              <h2 dir="auto">{{j.title}}</h2>
+              <div class="company-line">
+              <button [disabled]="!j.company" class="company" (click)="companyJobs(j.company)" [title]="j.company"><bdi>{{companyLabel(j.company)||site(j.source)}}</bdi><i class="ph ph-arrow-up-right"></i></button>
+              @if(j.companyId){<button class="icon follow" [attr.aria-pressed]="j.watched" [title]="watchLabel(j.watched)" [attr.aria-label]="watchLabel(j.watched)" (click)="watch(j.companyId,!j.watched)"><i [class]="j.watched?'ph-fill ph-star':'ph ph-star'"></i></button>}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="intro">
+          @if(j.copies.length){
+            <div class="copy-picker">
+              @for(copy of j.copies;track copy.id){
+                <button [attr.aria-pressed]="copy.id===j.id" (click)="viewCopy(j,copy.id)" [title]="copy.title"><img class="board-icon" [src]="boardIcon(copy.source)" alt="">{{site(copy.source)}}@if(!copy.read){<span class="unread-dot"></span>}</button>
+              }
+            </div>
+          }
+          <div class="job-facts">
+            <div><i class="ph ph-map-pin"></i><span>{{t('Location','موقعیت')}}</span><strong dir="auto">{{j.location||t('Not listed','اعلام نشده')}}</strong></div>
+            <div><i class="ph ph-briefcase"></i><span>{{t('Job type','نوع همکاری')}}</span><strong dir="auto">{{type(j.type)||(j.remote?'':t('Not listed','اعلام نشده'))}}{{j.remote?(j.type?' · ':'')+t('Remote','دورکاری'):''}}</strong></div>
+            <div><i class="ph ph-wallet"></i><span>{{t('Salary','حقوق')}}</span><strong dir="auto" [class.salary]="j.salary">{{j.salary||t('Not disclosed','اعلام نشده')}}</strong></div>
+          </div>
+          @if(isOld(j)){<p class="warning">{{t('This listing has expired.','این آگهی منقضی شده است.')}}</p>}
+          <div class="actions">
+            <a class="btn primary" target="_blank" rel="noreferrer" [href]="j.url">{{t('View on ','مشاهده در ')+site(j.source)}}<i class="ph ph-arrow-up-right"></i></a>
+            <button class="btn" (click)="track()"><i class="ph ph-clipboard-text"></i>{{j.status?status(j.status):t('Track application','پیگیری درخواست')}}</button>
+          </div>
+        </div>
+        @if(grade(j);as g){
+          <details class="match-review">
+            <summary><i class="ph ph-read-cv-logo"></i>{{n(g.percent)}}% {{t('CV match','تطابق رزومه')}}<span>{{t('How it matched','جزئیات تطابق')}} <i class="ph ph-caret-down"></i></span></summary>
+            @if(g.role){<p>{{t('Role','نقش')}} · <bdi>{{g.role}}</bdi></p>}
+            @else if(g.checkedRoles){<p>{{t('No selected role found in the title.','هیچ نقش انتخابی در عنوان یافت نشد.')}}</p>}
+            @if(g.matched.length){<p class="found">{{t('In your CV','در رزومه شما')}} · <bdi>{{g.matched.join(' · ')}}</bdi></p>}
+            @if(g.missing.length){<p>{{t('Other skills mentioned','سایر مهارت‌های آگهی')}} · <bdi>{{g.missing.join(' · ')}}</bdi></p>}
+            <p>{{t('Keyword estimate based on your reviewed profile. When both are available, skills count for 70% and the job title for 30%.','برآورد بر اساس واژه‌های تأییدشده رزومه. در صورت وجود هر دو، سهم مهارت‌ها ۷۰٪ و عنوان شغلی ۳۰٪ است.')}}</p>
+          </details>
+        }
+        <div class="tabs flex gap-6">
+          <button [class.active]="detailTab==='description'" (click)="detailTab='description'"><i class="ph ph-article"></i>{{t('Job details','جزئیات شغل')}}</button>
+          <button [class.active]="detailTab==='notes'" (click)="detailTab='notes'"><i class="ph ph-note-pencil"></i>{{t('Application & notes','درخواست و یادداشت‌ها')}} @if(j.notes||j.status){<i class="ph-fill ph-check-circle"></i>}</button>
+        </div>
+        <div class="body-copy">
+        @if(detailTab==='description'){
+          @for(section of reading(j);track section.key){
+            <div class="reading-section">
+              <h4><i class="ph ph-{{section.icon}}"></i>{{section.title}}</h4>
+              @if(section.labels.length){
+                <div class="job-labels">@for(label of section.labels;track $index){<span dir="auto">{{label}}</span>}</div>
+              }
+              @for(line of section.lines;track $index){
+                <p dir="auto" [class.bullet-line]="line.bullet" [class.sub-heading]="line.heading">{{line.text}}</p>
+              }
+            </div>
+          }@empty{
+            <p>{{t('Open the source listing to read the full description.','برای مطالعه متن کامل، آگهی را در سایت اصلی باز کنید.')}}</p>
+          }
+          <div class="job-dates">
+            @if(j.published){<div><i class="ph ph-calendar-blank"></i>{{t('Published','انتشار')}} <strong>{{published(j,true)}}</strong></div>}
+            @if(j.expires){<div><i class="ph ph-hourglass-medium"></i>{{t('Deadline','مهلت')}} <strong>{{date(j.expires,true)}}</strong></div>}
+          </div>
+        }@else{
+          <div class="form">
+            <label>{{t('Application status','وضعیت درخواست')}}<select [(ngModel)]="editStatus">
+              @for(s of [''].concat(statuses);track s){<option [value]="s">{{status(s)}}</option>}
+            </select></label>
+            <label>{{t('Tags','برچسب‌ها')}}<input dir="auto" maxlength="500" [(ngModel)]="tags" [placeholder]="t('Separate tags with commas','جدا کردن با ویرگول')"></label>
+            <label>{{t('Private notes','یادداشت شخصی')}}<textarea dir="auto" rows="6" maxlength="30000" [(ngModel)]="notes"></textarea></label>
+            <button class="btn primary" (click)="edit(j,{tags,notes,status:editStatus})">{{t('Save changes','ذخیره تغییرات')}}</button>
+          </div>
+        }
+        </div>
+      </section>
+    }@else{
+      <section class="detail empty">
+        <i class="ph ph-briefcase"></i><h3>{{t('Job details','جزئیات شغل')}}</h3>
+        <p>{{t('Choose a listing to read its description and track your application.','برای مشاهده و پیگیری، فرصت مورد نظر را انتخاب کنید.')}}</p>
+      </section>
+    }
+  </div>
+  }
+</main>
+</div>
+@if(modal){
+<div class="overlay" (click)="modal=''">
+  <section role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="dialog" [class.filter-popup]="modal==='filters'" [class.crawler-popup]="modal==='sites'" [class.cv-popup]="modal==='cv'" [attr.aria-labelledby]="modal==='sites'?'crawler-title':modal==='cv'?'cv-heading':'dialog-heading'" (click)="$event.stopPropagation()">
+    @if(modal!=='sites'&&modal!=='cv'){
+    <div class="dialog-title flex items-center justify-between">
+      <h2 id="dialog-heading">{{modal==='filters'?t('Filters','فیلترها'):modal==='alerts'?t('Notifications','اعلان‌ها'):editing?t('Edit saved search','ویرایش جستجو'):t('Save search','ذخیره جستجو')}}</h2>
+      <button class="icon" (click)="modal=''" aria-label="Close"><i class="ph ph-x"></i></button>
+    </div>
+    }
+    @switch(modal){
+      @case('filters'){
+        <form class="form" ngNoForm (submit)="$event.preventDefault();apply()">
+          <fieldset class="tech-picker">
+            <legend>{{t('Technology','فناوری')}} @if(techList(draft).length){<span class="tag">{{n(techList(draft).length)}}</span>}</legend>
+            <div class="tech-choices">
+              @for(s of dialogTech;track s){
+                <button type="button" dir="ltr" class="tech" [class.picked]="techList(draft).includes(s)"
+                  [attr.aria-pressed]="techList(draft).includes(s)" (click)="pickTech(draft,s)">
+                  <img alt="" [src]="techIcon(s)">{{s}}
+                  @if(techList(draft).includes(s)){<i class="ph ph-check"></i>}
+                </button>
+              }
+              <button type="button" class="tech more-tech" [attr.aria-expanded]="expandTech" (click)="expandTech=!expandTech">{{expandTech?t('Show less','کمتر'):t('Show all','نمایش همه')}}</button>
+            </div>
+            <input aria-label="Technology" dir="ltr" [(ngModel)]="draft.technology" [placeholder]="t('Add any technology, e.g. Kubernetes, Redis','Kubernetes, Redis')">
+            <div class="flex items-center justify-between gap-2">
+              <small>{{t('Match any selection. Separate custom names with commas.','تطابق با هر یک از فناوری‌ها. نام‌ها را با ویرگول جدا کنید.')}}</small>
+              @if(draft.technology){<button class="accent shrink-0" type="button" (click)="draft.technology=''">{{t('Clear tech','پاک کردن')}}</button>}
+            </div>
+          </fieldset>
+          <div class="grid grid-cols-2 gap-4">
+            <label>{{t('Source','منبع')}}<div class="source-select">@if(draft.source){<img class="board-icon" [src]="boardIcon(draft.source)" alt="">}<select [(ngModel)]="draft.source"><option value="">{{t('All sources','همه منابع')}}</option>
+              @for(key of boardNames;track key){<option [value]="key">{{site(key)}}</option>}</select></div></label>
+            <label>{{t('Location','موقعیت مکانی')}}<input dir="auto" [(ngModel)]="draft.city"></label>
+            <label>{{t('Company','شرکت')}}<input dir="auto" [(ngModel)]="draft.company"></label>
+            <label>{{t('Employment type','نوع قرارداد')}}<input dir="auto" [(ngModel)]="draft.type" [placeholder]="t('e.g. full-time','مثلا تمام‌وقت')"></label>
+            <label>{{t('Tags','برچسب‌ها')}}<input dir="auto" [(ngModel)]="draft.tag"></label>
+            <label>{{t('Application','درخواست')}}<select [(ngModel)]="draft.status"><option value="">{{t('Any status','همه وضعیت‌ها')}}</option>
+              @for(s of statuses;track s){<option [value]="s">{{status(s)}}</option>}</select></label>
+          </div>
+
+          <details class="advanced" [open]="!!(draft.seniority||draft.industry||draft.education||draft.maxYears!=null||draft.minPay!=null||draft.maxPay!=null)">
+            <summary><i class="ph ph-sliders-horizontal"></i>{{t('Experience, pay & industry','سابقه، حقوق و صنعت')}} <i class="ph ph-caret-down"></i></summary>
+            <div class="grid grid-cols-2 gap-4">
+              <label>{{t('Seniority','سطح شغلی')}}<select [(ngModel)]="draft.seniority"><option value="">{{t('Any level','همه سطوح')}}</option>
+                @for(s of levels;track s[0]){<option [value]="s[0]">{{t(s[1],s[2])}}</option>}</select></label>
+              <label>{{t('Your experience (years)','سابقه شما (سال)')}}<input type="number" min="0" max="80" step="1" [(ngModel)]="draft.maxYears"></label>
+              <label>{{t('Min pay (tomans)','حداقل حقوق (تومان)')}}<input type="number" min="0" max="2147483647" placeholder="30,000,000" [(ngModel)]="draft.minPay"></label>
+              <label>{{t('Max pay (tomans)','حداکثر حقوق (تومان)')}}<input type="number" min="0" max="2147483647" placeholder="70,000,000" [(ngModel)]="draft.maxPay"></label>
+              <label>{{t('Industry','صنعت')}}<select [(ngModel)]="draft.industry"><option value="">{{t('Any industry','همه صنایع')}}</option>
+                @for(s of sectors;track s[0]){<option [value]="s[0]">{{t(s[1],s[2])}}</option>}</select></label>
+              <label>{{t('Education','تحصیلات')}}<input dir="auto" [(ngModel)]="draft.education" [placeholder]="t('Degree or field','مدرک یا رشته')"></label>
+            </div>
+            @if(invalidRange){<p role="alert">{{t('Minimum pay exceeds maximum pay.','حداقل حقوق از حداکثر بیشتر است.')}}</p>}
+            <p class="hint">{{t('Estimated from listing text. Filters exclude unknown values. Pay ranges must overlap and required experience must fit yours.','برآورد از متن آگهی. مقادیر نامشخص حذف می‌شوند. حقوق باید با بازه انتخابی هم‌پوشانی داشته باشد و سابقه لازم بیشتر از سابقه شما نباشد.')}}</p>
+          </details>
+          <label>{{t('Exclude words or companies','حذف عنوان یا شرکت')}}<input dir="auto" [(ngModel)]="draft.exclude" [placeholder]="t('Comma-separated terms','جدا کردن با ویرگول')"></label>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="check"><input type="checkbox" [(ngModel)]="draft.titleOnly">{{t('Search titles only','فقط جستجو در عنوان')}}</label>
+            <label class="check"><input type="checkbox" [(ngModel)]="draft.remote">{{t('Remote only','فقط دورکاری')}}</label>
+            <label class="check"><input type="checkbox" [(ngModel)]="draft.salary">{{t('Salary listed','دارای حقوق مشخص')}}</label>
+            <label class="check"><input type="checkbox" [(ngModel)]="draft.fresh">{{t('Last 24 hours','۲۴ ساعت اخیر')}}</label>
+            <label class="check"><input type="checkbox" [(ngModel)]="draft.includeExpired">{{t('Include expired','نمایش منقضی‌ها')}}</label>
+          </div>
+          <div class="apply-bar flex justify-between"><button class="btn" type="button" (click)="clearDraft()">{{t('Reset','پاک کردن')}}</button>
+          <button class="btn primary" [disabled]="invalidRange">{{t('Apply filters','اعمال فیلترها')}}</button></div>
+        </form>
+      }
+      @case('save'){
+        <div class="form">
+          <label>{{t('Search name','نام جستجو')}}<input dir="auto" [(ngModel)]="name" maxlength="90" [placeholder]="t('e.g. Backend roles','مثلا توسعه بک‌اند')"></label>
+          <div class="summary">{{searchFilters.q||t('All keywords','همه کلیدواژه‌ها')}} · {{searchFilters.source?site(searchFilters.source):t('All sources','همه منابع')}}
+          @if(searchFilters.city){ · {{searchFilters.city}}}@if(searchFilters.technology){ · {{searchFilters.technology}}}</div>
+          <p>{{t('Notify me about matches published within the last 24 hours','اعلان فرصت‌های مطابق منتشرشده در ۲۴ ساعت اخیر')}}</p>
+          <label class="check"><input type="checkbox" [(ngModel)]="channels.inApp">{{t('In-app notifications','اعلان داخل برنامه')}}</label>
+          <label class="check"><input type="checkbox" [(ngModel)]="channels.desktop">{{t('Windows notifications while the dashboard is open','اعلان ویندوز در زمان باز بودن داشبورد')}}</label>
+          <label class="check"><input type="checkbox" [(ngModel)]="channels.telegram" [disabled]="!info?.telegramReady && !channels.telegram">Telegram</label>
+          @if(!info?.telegramReady){<p class="hint">{{t('Configure the Telegram bot token and chat ID locally to enable delivery.','برای فعال‌سازی، توکن ربات و شناسه گفتگو را در تنظیمات محلی وارد کنید.')}}</p>}
+          <div class="flex justify-between">
+            @if(editing){<button class="btn danger" (click)="modal='confirm'">{{t('Delete','حذف')}}</button>}
+            <button class="btn primary ms-auto" [disabled]="!name.trim()" (click)="saveSearch()">{{t('Save','ذخیره')}}</button>
+          </div>
+        </div>
+      }
+      @case('confirm'){
+        <div class="form"><p>{{t('Remove this search and its alerts?','این جستجو و اعلان‌های آن حذف شود؟')}}</p>
+        <div class="flex justify-between"><button class="btn" (click)="modal='save'">{{t('Cancel','لغو')}}</button>
+        <button class="btn danger" (click)="removeSearch()">{{t('Delete','حذف')}}</button></div></div>
+      }
+      @case('alerts'){
+        <div class="form">
+          @if(unread){<button class="accent" (click)="read()">{{t('Mark all as read','خواندن همه')}}</button>}
+          @for(a of info?.alerts;track a.id){
+            <button class="notice" (click)="openAlert(a)"><span [class.accent]="!a.seen">{{a.label}} · {{ago(a.created)}}</span><div dir="auto">{{a.title}}</div></button>
+          }@empty{<div class="empty"><i class="ph ph-bell"></i>{{t('No alerts yet. Save a search to get notified.','برای دریافت اعلان، یک جستجو ذخیره کنید.')}}</div>}
+        </div>
+      }
+      @case('cv'){
+        <cv-matcher (approved)="setProfile($event)" [fa]="fa" [profile]="profile" (dismiss)="modal=''" (browse)="browseSuggestion($event)" (save)="saveSuggestion($event)"></cv-matcher>
+      }
+      @case('sites'){
+        <crawler-settings [info]="info" [fa]="fa" [offline]="offline" [refreshing]="busy"
+          (dismiss)="modal=''" (browse)="modal='';chooseSite($event)" (notice)="notify($event)"
+          (reload)="update(true)" (saved)="siteSaved($event)"></crawler-settings>
+      }
+    }
+  </section>
+</div>
+}
+@if(toast){<div role="status" class="toast">{{toast}}</div>}
